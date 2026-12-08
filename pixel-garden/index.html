@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17251d"><title>Пиксельный сад</title>
+<style>
+:root{color-scheme:dark;--bg:#101a15;--panel:#1b2b21;--line:#344b39;--mint:#a7e6a4;--gold:#f3d17a;--muted:#a9b9a8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#263d2b 0,#101a15 58%);color:#f2f5e9;font:16px system-ui,-apple-system,Segoe UI,sans-serif;padding:20px 14px 40px}
+main{max-width:760px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.eyebrow{color:var(--mint);font-size:12px;letter-spacing:2px;text-transform:uppercase}.stats{display:flex;gap:8px}.pill{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 13px;font-weight:700}
+h1{font-size:clamp(30px,7vw,48px);margin:8px 0 4px;letter-spacing:-1.5px}.sub{color:var(--muted);margin:0 0 20px}
+.card{background:#1b2b21eF;border:1px solid var(--line);border-radius:22px;padding:16px;margin:14px 0;box-shadow:0 14px 35px #0003}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}.cardhead h2{font-size:17px;margin:0}
+.garden{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.plot{min-height:126px;border:1px solid #536647;background:linear-gradient(#344a31,#263923);border-radius:16px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;cursor:pointer;transition:transform .12s,border-color .12s}
+.plot:active{transform:scale(.97)}.plot.empty{background:linear-gradient(#76533b,#503726);border-color:#9c7350}.plant{font-size:38px;line-height:1.2}.plot strong{font-size:13px}.plot small{color:#d2dfc8;font-size:11px}
+button{font:inherit}.actions{display:flex;gap:8px;flex-wrap:wrap}.action{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#293d2d;color:#eef8e8;cursor:pointer;font-weight:650}.action.primary{background:var(--mint);color:#16311c;border-color:var(--mint)}.action:disabled{opacity:.4;cursor:not-allowed}
+.help{color:var(--muted);font-size:13px;line-height:1.5}.message{min-height:24px;color:var(--gold);font-size:14px;margin-top:8px}
+.progress{height:7px;background:#101a15;border-radius:20px;overflow:hidden;width:80%;margin-top:4px}.progress span{display:block;height:100%;background:var(--mint);width:0}
+.shop{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.seed{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;background:#233729;border:1px solid var(--line);border-radius:13px}.seed small{display:block;color:var(--muted)}
+footer{text-align:center;color:#839584;font-size:12px;margin:24px 0}
+@media(min-width:600px){.plot{min-height:150px}.plant{font-size:44px}}
+</style></head>
+<body><main>
+<div class="top"><div><div class="eyebrow">маленькая игра · уютный режим</div><h1>Пиксельный сад 🌱</h1></div><div class="stats"><div class="pill">🪙 <span id="coins">20</span></div><div class="pill">🌼 <span id="harvests">0</span></div></div></div>
+<p class="sub">Посади семена, поливай ростки и собирай урожай.</p>
+<section class="card"><div class="cardhead"><h2>Твой участок</h2><span class="help">Нажми на грядку</span></div><div class="garden" id="garden"></div><div class="message" id="message" aria-live="polite">Выбери семена и нажми на пустую грядку.</div></section>
+<section class="card"><div class="cardhead"><h2>🌰 Семена</h2><span class="help">Выбери, что посадить</span></div><div class="shop" id="shop"></div></section>
+<section class="card"><div class="cardhead"><h2>Как играть</h2></div><p class="help">1. Купи или выбери семена.<br>2. Нажми на пустую грядку, чтобы посадить.<br>3. Поливай растения — так они растут быстрее.<br>4. Когда появится цветок, нажми на него, чтобы собрать урожай и получить монеты.</p><div class="actions"><button class="action" id="waterAll">💧 Полить всё (3 🪙)</button><button class="action" id="reset">Начать заново</button></div></section>
+<footer>Прогресс сохраняется на этом устройстве автоматически.</footer>
+</main>
+<script>
+const crops=[
+ {id:'carrot',name:'Морковь',seed:'🥕',sprout:'🌱',ripe:'🥕',cost:3,reward:7,time:25},
+ {id:'flower',name:'Ромашка',seed:'🌼',sprout:'🌿',ripe:'🌼',cost:5,reward:11,time:40},
+ {id:'berry',name:'Ягода',seed:'🍓',sprout:'🌱',ripe:'🍓',cost:8,reward:17,time:55},
+ {id:'sun',name:'Подсолнух',seed:'🌻',sprout:'🌿',ripe:'🌻',cost:12,reward:25,time:75}
+];
+const fresh=()=>({coins:20,harvests:0,plots:Array(9).fill(null),selected:'carrot'});
+let state;try{state=JSON.parse(localStorage.getItem('pixel-garden-save'))||fresh()}catch{state=fresh()}
+if(!Array.isArray(state.plots)||state.plots.length!==9)state=fresh();
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem('pixel-garden-save',JSON.stringify(state))}
+function crop(id){return crops.find(c=>c.id===id)||crops[0]}
+function stage(p){if(!p)return 0;let elapsed=(Date.now()-p.planted)/1000+p.watered*12;return Math.min(1,elapsed/crop(p.crop).time)}
+function notify(t){$('message').textContent=t}
+function render(){
+ $('coins').textContent=state.coins;$('harvests').textContent=state.harvests;
+ $('garden').innerHTML=state.plots.map((p,i)=>{
+ if(!p)return '<button class="plot empty" data-plot="'+i+'"><span class="plant">🟫</span><strong>Пустая грядка</strong><small>Посадить '+crop(state.selected).seed+'</small></button>';
+ const c=crop(p.crop),v=stage(p),ready=v>=1,emoji=ready?c.ripe:(v>.38?c.sprout:'🌰');
+ return '<button class="plot" data-plot="'+i+'"><span class="plant">'+emoji+'</span><strong>'+c.name+'</strong><small>'+(ready?'Готово! Собирай':Math.round(v*100)+'% роста')+'</small><div class="progress"><span style="width:'+(v*100)+'%"></span></div></button>';
+ }).join('');
+ $('shop').innerHTML=crops.map(c=>'<div class="seed"><div><b>'+c.seed+' '+c.name+'</b><small>Цена '+c.cost+' 🪙 · урожай +'+c.reward+'</small></div><button class="action '+(state.selected===c.id?'primary':'')+'" data-seed="'+c.id+'">'+(state.selected===c.id?'Выбрано':'Выбрать')+'</button></div>').join('');
+}
+$('garden').addEventListener('click',e=>{const b=e.target.closest('[data-plot]');if(!b)return;const i=+b.dataset.plot,p=state.plots[i];if(!p){const c=crop(state.selected);if(state.coins<c.cost){notify('Не хватает монет на эти семена.');return}state.coins-=c.cost;state.plots[i]={crop:c.id,planted:Date.now(),watered:0};notify('Посадка готова! Загляни позже 🌱')}else if(stage(p)>=1){const c=crop(p.crop);state.coins+=c.reward;state.harvests++;state.plots[i]=null;notify('Урожай собран! +'+c.reward+' монет 🪙')}else{p.watered++;notify('Полито! Растение ускорило рост 💧')}save();render()});
+$('shop').addEventListener('click',e=>{const b=e.target.closest('[data-seed]');if(!b)return;state.selected=b.dataset.seed;save();render();notify('Выбраны семена: '+crop(state.selected).name)});
+$('waterAll').onclick=()=>{if(state.coins<3){notify('Нужно 3 монеты.');return}let n=0;state.plots.forEach(p=>{if(p&&stage(p)<1){p.watered++;n++}});if(!n){notify('Пока нечего поливать.');return}state.coins-=3;save();render();notify('Ты полил(а) '+n+' растений!')};
+$('reset').onclick=()=>{if(confirm('Удалить весь прогресс и начать сначала?')){state=fresh();save();render();notify('Новый сад ждёт первых семян!')}};
+render();setInterval(()=>{render()},5000);
+</script></body></html>
